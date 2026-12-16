@@ -74,8 +74,11 @@ target_link_libraries(my_app PRIVATE
 
 ## 実機接続アプリ
 
-`BUILD_COORDINATED_EXAMPLE=ON`でArduinoController、MarlinController、EasyMachineLanguageも一緒にビルドし、
-ASM形式の動作プログラムを実機で実行する`machine_coordinator_run`を生成します。
+`BUILD_COORDINATED_EXAMPLE=ON`で[ArduinoController](https://github.com/Yukinari-Shibusawa/ArduinoController)、
+[MarlinController](https://github.com/Yukinari-Shibusawa/MarlinController)、[EasyMachineLanguage](https://github.com/Yukinari-Shibusawa/EasyMachineLanguage)も
+一緒にビルドし、ASM形式の動作プログラムを実機で実行する`machine_coordinator_run`を生成します。
+これらの依存プロジェクトはCMakeの設定時にGitHubから自動で取得されるため（初回はインターネット接続が
+必要です）、事前に手動でcloneする必要はありません。
 
 ```sh
 cmake -S . -B build -DBUILD_COORDINATED_EXAMPLE=ON
@@ -84,24 +87,36 @@ cmake --build build --target machine_coordinator_run
 
 `make build`は統合アプリ、ArduinoController/MarlinController/EasyMachineLanguageのライブラリに加え、
 UNO R4 Minima向けArduinoファームウェアもまとめてコンパイルします。
-Arduino CLIが`PATH`にない場合は実行ファイルを指定します。
+ファームウェアのコンパイルには[Arduino CLI](https://arduino.github.io/arduino-cli/)が必要です。
+`PATH`上、または`$HOME/.local/bin/arduino-cli`にあるものを自動検出します。別の場所にある場合は
+`make build ARDUINO_CLI_EXECUTABLE=/path/to/arduino-cli`のように指定します。
 
 ```sh
 make build
 ```
 
-Projects直下からなら`make machine`で同じ統合ビルドとテストを実行できます。
-Arduino CLIはPATH上、または`$HOME/.local/bin/arduino-cli`にあるものを自動検出します。
+Arduino CLIを使わず、アプリだけをビルドしてテストする場合は`make test`を使います。
+
+手元のcheckoutを使う場合は、CMakeの`ARDUINO_CONTROLLER_SOURCE_DIR`、
+`MARLIN_CONTROLLER_SOURCE_DIR`、`EASY_MACHINE_LANGUAGE_SOURCE_DIR`にそのパスを指定します。
+取得するバージョンを固定する場合は、`ARDUINO_CONTROLLER_GIT_TAG`、`MARLIN_CONTROLLER_GIT_TAG`、
+`EASY_MACHINE_LANGUAGE_GIT_TAG`にブランチ・タグ・コミットを指定します（既定は`main`）。
 
 ArduinoController用ファームウェアを書き込み、Arduinoの設定に`pump_driver DIGITAL <ピン番号>`を
 登録します。設定ファイルの雛形をコピーし、Marlin/Arduinoのポートと実機の安全上限を編集します。
-Arduino設定ファイルも別途用意してください。相対パスは設定ファイルのディレクトリから解決されます。
+Arduino設定ファイル（`arduino-controller.conf`）も別途用意してください。雛形は
+[ArduinoController](https://github.com/Yukinari-Shibusawa/ArduinoController)リポジトリの`arduino-controller.conf.example`です。
+設定ファイル内の相対パスは、その設定ファイルのあるディレクトリから解決されます。
+`machine-coordinator.conf`の`arduino_config`は、既定ではMachineCoordinatorと同じ階層にある
+`../ArduinoController/arduino-controller.conf`を指します。ArduinoControllerを別の場所に置く場合や、
+設定ファイルをこのディレクトリ内に置く場合は、`arduino_config`のパスを書き換えてください。
 
 ```sh
 cp machine-coordinator.conf.example machine-coordinator.conf
+# ArduinoControllerをMachineCoordinatorと同じ階層にcloneしている場合の例:
 cp ../ArduinoController/arduino-controller.conf.example \
    ../ArduinoController/arduino-controller.conf
-# machine-coordinator.conf と ArduinoController/arduino-controller.conf を編集
+# machine-coordinator.conf と arduino-controller.conf を編集
 ```
 
 ビルド後はMachineCoordinatorディレクトリで次の短いコマンドを実行します。
@@ -146,7 +161,7 @@ DISPENSEは1回30秒以下、合計60秒以下・最大12回に制限されま�
 異なる座標に終わるプログラムも拒否します。
 
 ASMファイルの拡張子は`.asm`です。制御構文（`FOR` / `IF` / `ELSE` / `END`）と移動命令は
-[BeltConveyorControllerのASM](../BeltConveyorController/docs/USAGE.md)と同じ書式です。
+[BeltConveyorControllerのASM](https://github.com/Yukinari-Shibusawa/BeltConveyorController/blob/main/docs/USAGE.md)と同じ書式です。
 移動は`<ベルト名> X<mm> [Y<mm>] [Z<mm>] [F<mm/min>]`と書きます。
 ベルト名は設定の`belt_name`（省略時は`A`）で、Fを省略すると
 `max_feedrate_mm_min`が使われます。1行の複数軸は補間付きの同時移動です。
@@ -219,17 +234,17 @@ A X0 F600
 - `FOR` / `IF` / `ELSE` / `END`: EasyMachineLanguageのループ・条件構文
 - `IF`条件はASMと同じ`A.X`形式（例:`IF A.X >= 110`）。旧形式の`position.x`も利用可能
 
-制御構文の詳細は[EasyMachineLanguage利用ガイド](../EasyMachineLanguage/docs/USAGE.md)を参照してください。
+制御構文の詳細は[EasyMachineLanguage利用ガイド](https://github.com/Yukinari-Shibusawa/EasyMachineLanguage/blob/main/docs/USAGE.md)を参照してください。
 
 ## ビルドとテスト
 
 ```sh
-make build
-make test
+make test    # ライブラリのテスト（Arduino CLI不要）
+make build   # 統合アプリ＋Arduinoファームウェアのコンパイル（Arduino CLIが必要）
 ```
 
 テストはコールバックとシリアル疑似端末を使い、実機を操作しません。統合アプリのビルドは
-次でも確認できます。
+次でも確認できます（Arduino CLIは不要です）。
 
 ```sh
 cmake -S . -B build -DBUILD_COORDINATED_EXAMPLE=ON
@@ -237,3 +252,15 @@ cmake --build build
 ```
 
 ビルドは実機の接続や物理動作を検証しません。
+
+## ライセンスと免責事項
+
+[MIT License](LICENSE)で公開しています。コピー、改変、再配布、商用利用は自由です。
+
+本ソフトウェアは現状有姿（AS IS）で提供され、動作・安全性・特定目的への適合性を含め、
+いかなる保証もありません。利用は**すべて利用者自身の責任**で行ってください。
+作者は、本ソフトウェアの利用または利用不能によって生じたいかなる損害（機器の破損、
+けが、火災、データの損失、第三者への損害などを含む）についても責任を負いません。
+
+モーターやポンプなどの実機を動かす場合は、可動範囲、配線、電源、非常停止を利用者自身で確認し、
+人や物に危害が及ばない環境で、低速・小さな動作から試してください。
