@@ -1,16 +1,17 @@
 # MachineCoordinator
 
-## 概要
+**English** | [日本語](README.ja.md)
 
-Arduino GPIO出力とXYZ移動など、独立した機器ライブラリを組み合わせるための
-C++17オーケストレーション補助ライブラリです。ArduinoControllerやMarlinController、
-BeltConveyorController、EasyMachineLanguageには依存しません。
+## Overview
 
-## 現在の連携モデル
+A C++17 orchestration helper library for combining independent device libraries, such as Arduino GPIO output and XYZ
+motion. It does not depend on ArduinoController, MarlinController, BeltConveyorController or EasyMachineLanguage.
 
-`runWithOutputs()`は指定したArduino出力を**動作の前に**有効にし、渡された同期動作を実行し、
-成功時も例外時もArduino出力を停止します。MarlinControllerの同期`moveTo()`を渡すと、
-XYZ移動中その出力が有効になります。移動後に出力する場合は`runOutputAfterMotion()`を使います。
+## Current coordination model
+
+`runWithOutputs()` turns on the specified Arduino outputs **before the motion**, runs the synchronous motion you pass in,
+and stops the Arduino outputs on both success and exception. If you pass MarlinController's synchronous `moveTo()`, the
+outputs stay on during the XYZ move. To turn an output on after a move, use `runOutputAfterMotion()`.
 
 ```cpp
 #include "GpioController.hpp"
@@ -32,11 +33,12 @@ coordinator.runWithOutputs({{"indicator", 1}}, [&] {
 });
 ```
 
-## 移動完了後にポンプを動かす
+## Running a pump after a move completes
 
-`runOutputAfterMotion()`は同期動作の完了を待ってからArduino出力を有効にし、指定時間後に全出力を停止します。
-OSのスケジューリングの影響で、出力時間は指定より少し長くなる場合があります。
-移動が失敗した場合はポンプを有効にせず、出力停止を試みます。出力開始に失敗した場合も停止を試みます。
+`runOutputAfterMotion()` waits for the synchronous motion to finish, turns on the Arduino output, and stops all outputs
+after the specified time. Because of OS scheduling, the output may stay on slightly longer than specified.
+If the move fails, it does not turn on the pump and tries to stop the outputs. If turning the output on fails, it also
+tries to stop.
 
 ```cpp
 coordinator.runOutputAfterMotion(
@@ -45,10 +47,10 @@ coordinator.runOutputAfterMotion(
     });
 ```
 
-この例は「X軸を座標110 mmへ移動し、到着後に5秒間ポンプのDIGITAL出力をHIGHにする」処理です。
-MarlinControllerの座標が既知で、移動範囲・速度制限が実機に合わせて設定済みである必要があります。
-時間だけでは水量は保証されません。ポンプと配管ごとに供給量を測定・校正してください。
-Arduino出力には適切な外部ドライバーを使います。
+This example moves the X axis to the 110 mm coordinate and, after it arrives, sets the pump's DIGITAL output HIGH for
+5 seconds. MarlinController's position must be known, and its travel range and speed limits must already be set for the
+real machine. Time alone does not guarantee the amount of water. Measure and calibrate the delivered volume for each pump
+and its piping. Use a suitable external driver for Arduino outputs.
 
 Link the independent libraries from the consuming CMake project:
 
@@ -64,109 +66,113 @@ target_link_libraries(my_app PRIVATE
 )
 ```
 
-開始・完了応答は各デバイスAPIで同期確認します。Arduino出力はXYZ動作と物理的に同時に
-有効ですが、XYZ API自体は同期式です。`interruptOutputs()`はArduino出力をLOWにしますが、
-実行中のXYZ移動を止めません。現在のMarlinController APIは移動中の安全な割り込みを保証
-しないため、機械の非常停止回路を別途用意してください。
+Each device API checks its start and completion responses synchronously. The Arduino output is physically on at the same
+time as the XYZ motion, but the XYZ API itself is synchronous. `interruptOutputs()` sets the Arduino outputs LOW, but it
+does not stop an XYZ move in progress. The current MarlinController API does not guarantee safe interruption during a
+move, so provide a separate emergency stop circuit for the machine.
 
-同時に複数の動作タスクを起動・join/cancelする汎用シーケンサーは現段階では含めません。
-必要となる機器・キャンセル契約が明らかになった時点で、このプロジェクトに追加します。
+At this stage the library does not include a general-purpose sequencer that starts, joins or cancels several motion tasks
+at once. It will be added to this project once the required devices and cancellation contract are clear.
 
-## 実機接続アプリ
+## Application for real hardware
 
-`BUILD_COORDINATED_EXAMPLE=ON`で[ArduinoController](https://github.com/Yukinari-Shibusawa/ArduinoController)、
-[MarlinController](https://github.com/Yukinari-Shibusawa/MarlinController)、[EasyMachineLanguage](https://github.com/Yukinari-Shibusawa/EasyMachineLanguage)も
-一緒にビルドし、ASM形式の動作プログラムを実機で実行する`machine_coordinator_run`を生成します。
-これらの依存プロジェクトはCMakeの設定時にGitHubから自動で取得されるため（初回はインターネット接続が
-必要です）、事前に手動でcloneする必要はありません。
+With `BUILD_COORDINATED_EXAMPLE=ON`, [ArduinoController](https://github.com/Yukinari-Shibusawa/ArduinoController),
+[MarlinController](https://github.com/Yukinari-Shibusawa/MarlinController) and
+[EasyMachineLanguage](https://github.com/Yukinari-Shibusawa/EasyMachineLanguage) are built as well, producing
+`machine_coordinator_run`, which runs ASM-format motion programs on real hardware.
+These dependencies are fetched from GitHub automatically at CMake configuration (the first time requires internet
+access), so you do not need to clone them first.
 
 ```sh
 cmake -S . -B build -DBUILD_COORDINATED_EXAMPLE=ON
 cmake --build build --target machine_coordinator_run
 ```
 
-`make build`は統合アプリ、ArduinoController/MarlinController/EasyMachineLanguageのライブラリに加え、
-UNO R4 Minima向けArduinoファームウェアもまとめてコンパイルします。
-ファームウェアのコンパイルには[Arduino CLI](https://arduino.github.io/arduino-cli/)が必要です。
-`PATH`上、または`$HOME/.local/bin/arduino-cli`にあるものを自動検出します。別の場所にある場合は
-`make build ARDUINO_CLI_EXECUTABLE=/path/to/arduino-cli`のように指定します。
+`make build` compiles the integrated application, the ArduinoController/MarlinController/EasyMachineLanguage libraries,
+and the Arduino firmware for the UNO R4 Minima.
+Compiling the firmware requires the [Arduino CLI](https://arduino.github.io/arduino-cli/). It is detected automatically on
+`PATH` or at `$HOME/.local/bin/arduino-cli`. If it is elsewhere, specify it as in
+`make build ARDUINO_CLI_EXECUTABLE=/path/to/arduino-cli`.
 
 ```sh
 make build
 ```
 
-Arduino CLIを使わず、アプリだけをビルドしてテストする場合は`make test`を使います。
+To build and test only the application without the Arduino CLI, use `make test`.
 
-手元のcheckoutを使う場合は、CMakeの`ARDUINO_CONTROLLER_SOURCE_DIR`、
-`MARLIN_CONTROLLER_SOURCE_DIR`、`EASY_MACHINE_LANGUAGE_SOURCE_DIR`にそのパスを指定します。
-取得するバージョンを固定する場合は、`ARDUINO_CONTROLLER_GIT_TAG`、`MARLIN_CONTROLLER_GIT_TAG`、
-`EASY_MACHINE_LANGUAGE_GIT_TAG`にブランチ・タグ・コミットを指定します（既定は`main`）。
+To use local checkouts, set the CMake variables `ARDUINO_CONTROLLER_SOURCE_DIR`, `MARLIN_CONTROLLER_SOURCE_DIR` and
+`EASY_MACHINE_LANGUAGE_SOURCE_DIR` to their paths.
+To pin the fetched versions, set `ARDUINO_CONTROLLER_GIT_TAG`, `MARLIN_CONTROLLER_GIT_TAG` and
+`EASY_MACHINE_LANGUAGE_GIT_TAG` to a branch, tag or commit (the default is `main`).
 
-ArduinoController用ファームウェアを書き込み、Arduinoの設定に`pump_driver DIGITAL <ピン番号>`を
-登録します。設定ファイルの雛形をコピーし、Marlin/Arduinoのポートと実機の安全上限を編集します。
-Arduino設定ファイル（`arduino-controller.conf`）も別途用意してください。雛形は
-[ArduinoController](https://github.com/Yukinari-Shibusawa/ArduinoController)リポジトリの`arduino-controller.conf.example`です。
-設定ファイル内の相対パスは、その設定ファイルのあるディレクトリから解決されます。
-`machine-coordinator.conf`の`arduino_config`は、既定ではMachineCoordinatorと同じ階層にある
-`../ArduinoController/arduino-controller.conf`を指します。ArduinoControllerを別の場所に置く場合や、
-設定ファイルをこのディレクトリ内に置く場合は、`arduino_config`のパスを書き換えてください。
+Upload the ArduinoController firmware, and register `pump_driver DIGITAL <pin number>` in the Arduino configuration.
+Copy the configuration template, then edit the Marlin/Arduino ports and the safety limits of the real machine.
+You also need a separate Arduino configuration file (`arduino-controller.conf`). Its template is
+`arduino-controller.conf.example` in the
+[ArduinoController](https://github.com/Yukinari-Shibusawa/ArduinoController) repository.
+Relative paths in a configuration file are resolved from the directory that contains that file.
+By default, `arduino_config` in `machine-coordinator.conf` points to `../ArduinoController/arduino-controller.conf`, at the
+same level as MachineCoordinator. If you keep ArduinoController elsewhere, or put the configuration file in this
+directory, change the `arduino_config` path.
 
 ```sh
 cp machine-coordinator.conf.example machine-coordinator.conf
-# ArduinoControllerをMachineCoordinatorと同じ階層にcloneしている場合の例:
+# Example when ArduinoController is cloned next to MachineCoordinator:
 cp ../ArduinoController/arduino-controller.conf.example \
    ../ArduinoController/arduino-controller.conf
-# machine-coordinator.conf と arduino-controller.conf を編集
+# Edit machine-coordinator.conf and arduino-controller.conf
 ```
 
-ビルド後はMachineCoordinatorディレクトリで次の短いコマンドを実行します。
+After building, run this short command in the MachineCoordinator directory.
 
 ```sh
 ./build/machine_coordinator_run
 ```
 
-既定の`machine-coordinator.conf`以外を使う場合だけ`--config`でパスを指定します。
+Specify a path with `--config` only if you use a file other than the default `machine-coordinator.conf`.
 
 ```sh
 ./build/machine_coordinator_run --config /path/to/machine-coordinator.conf
 ```
 
-MarlinとArduinoは別々のUSBシリアルポートを使います。起動直後、設定ファイルとASM全体を読み、
-原点(X/Y/Z=0)を前提に軸範囲・送り速度・移動距離・所要時間などの上限を先に検証します。
-この事前検証に失敗した場合は、Arduino/Marlinへ接続せず、原点復帰も行いません。
-検証に通った場合だけArduino出力をLOWにし、アプリは対話確認を行ってから
-ホーミングするかを尋ねます。最初の`[y/N]`で`y`または`Y`を入力すると
-Marlinへ`G28`を送りXYZ全軸を原点復帰し、完了後に現在位置がX=0/Y=0/Z=0であることを確認します。
-`n`、Enter、その他の入力ではホーミングを省略し、Marlinから現在位置を読み取ります。
-ホーミングを省略した場合は、表示された座標が実機位置と一致するか確認します。
-`N`またはEnterを選ぶと、機械を停止した状態で実測した`X Y Z`座標を入力できます。
-入力した座標は移動を起こさず、Marlinの論理座標を`G92`で更新します。
-このため、物理的な位置を確認できている場合に限って訂正値を入力してください。
-どちらの場合も、確定した開始位置からASMを再検証した後、もう一度`[y/N]`で実行を確認します。
-したがって、ホーミング確認で`N`を選んでも、次の実行確認へ進みます。
-ホーミングを省略する場合、Marlinの報告座標は実機の物理位置や原点を保証しません。
-正確な実位置を確認できない場合は座標を推測して入力せず、実行確認で`N`を選んでください。
-ホーミング動作のため、機械の可動範囲を空け、非常停止をすぐ操作できる状態にしてください。
-原点復帰がタイムアウトまたは失敗した場合はプログラムを実行せず、`M410`による停止要求を試みます。
-停止応答は物理的な停止の保証ではないため、動きが続く場合は独立した非常停止を使用してください。
+Marlin and the Arduino use separate USB serial ports. Right after startup, the application reads the configuration files
+and the whole ASM program and, assuming the origin (X/Y/Z=0), first validates limits such as axis range, feed rate, travel
+distance and duration.
+If this pre-validation fails, it does not connect to the Arduino or Marlin, and does not home.
+Only if validation passes does it set the Arduino outputs LOW and, through interactive confirmation, ask whether to home.
+If you enter `y` or `Y` at the first `[y/N]`, it sends `G28` to Marlin to home all XYZ axes, then confirms that the current
+position is X=0/Y=0/Z=0.
+With `n`, Enter or any other input, it skips homing and reads the current position from Marlin.
+When homing is skipped, it asks whether the displayed coordinates match the real machine position.
+If you choose `N` or press Enter, you can enter `X Y Z` coordinates measured with the machine stopped.
+The coordinates you enter cause no motion. They update Marlin's logical coordinates with `G92`.
+For this reason, enter corrected values only when you have been able to confirm the physical position.
+In either case, the ASM is validated again from the confirmed start position, and then a second `[y/N]` asks you to
+confirm execution.
+So even if you choose `N` at the homing prompt, you still go on to the execution prompt.
+If you skip homing, the coordinates reported by Marlin do not guarantee the machine's physical position or origin.
+If you cannot confirm the exact real position, do not guess and enter coordinates. Choose `N` at the execution prompt.
+Homing moves the machine, so keep its range of motion clear and the emergency stop within immediate reach.
+If homing times out or fails, the program is not run, and a stop request with `M410` is attempted.
+A stop response does not guarantee a physical stop, so if motion continues, use the independent emergency stop.
 
-設定ファイルの移動範囲・速度は雛形の例であり、実機で確認済みの既定値ではありません。
-必ず機械の仕様に合わせて編集してください。設定ファイルは実行時に読み込まれるため、
-編集後に再ビルドする必要はありません。
+The travel ranges and speeds in the configuration file are template examples, not defaults verified on a real machine.
+Always edit them to match your machine's specifications. The configuration file is read at run time, so you do not need
+to rebuild after editing it.
 
-アプリはASM全体を事前検証します。軸範囲、1移動ごとの距離・速度・所要時間、
-DIGITAL出力名、ポンプ時間を検査し、検証に通らないプログラムは実行しません。
-プログラム全体の移動距離の合計では制限しません。
-DISPENSEは1回30秒以下、合計60秒以下・最大12回に制限されます。条件分岐の両方の経路が
-異なる座標に終わるプログラムも拒否します。
+The application validates the whole ASM program in advance. It checks axis range, the distance, speed and duration of
+each move, DIGITAL output names and pump time, and does not run a program that fails validation.
+It does not limit the total travel distance of the whole program.
+DISPENSE is limited to 30 seconds per command, and to 60 seconds and 12 commands in total. A program whose conditional
+branches end at different coordinates is also rejected.
 
-ASMファイルの拡張子は`.asm`です。制御構文（`FOR` / `IF` / `ELSE` / `END`）と移動命令は
-[BeltConveyorControllerのASM](https://github.com/Yukinari-Shibusawa/BeltConveyorController/blob/main/docs/USAGE.md)と同じ書式です。
-移動は`<ベルト名> X<mm> [Y<mm>] [Z<mm>] [F<mm/min>]`と書きます。
-ベルト名は設定の`belt_name`（省略時は`A`）で、Fを省略すると
-`max_feedrate_mm_min`が使われます。1行の複数軸は補間付きの同時移動です。
-`ASSERT <ベルト名>.<X|Y|Z> <比較> <数値>`、`DISPENSE`はMachineCoordinator固有命令です。
-例:
+ASM files use the `.asm` extension. The control syntax (`FOR` / `IF` / `ELSE` / `END`) and move commands use the same
+format as [BeltConveyorController's ASM (Japanese)](https://github.com/Yukinari-Shibusawa/BeltConveyorController/blob/main/docs/USAGE.md).
+Write a move as `<belt name> X<mm> [Y<mm>] [Z<mm>] [F<mm/min>]`.
+The belt name is `belt_name` in the configuration (`A` if omitted). If F is omitted, `max_feedrate_mm_min` is used.
+Several axes on one line are an interpolated simultaneous move.
+`ASSERT <belt name>.<X|Y|Z> <comparison> <number>` and `DISPENSE` are specific to MachineCoordinator.
+Example:
 
 ```text
 ASSERT A.X == 0
@@ -175,29 +181,29 @@ DISPENSE pump_driver 5000
 A X0 F600
 ```
 
-同梱の[fill-one-cup.asm](programs/fill-one-cup.asm)はX=0から始め、X=110 mmへ600 mm/minで移動し、
-完了後`pump_driver`をHIGHで5秒間有効にして、最後にX=0へ戻ります。
-各移動は`max_move_mm`以下、送り速度は`max_feedrate_mm_min`以下にしてください。
-軸ごとの移動先は各軸の上限内である必要があります。このサンプルは開始時にX=0であることを要求します。
-ポンプには適切な外部ドライバーを使い、配線・水量・停止状態を負荷を接続せずに先に確認してください。
-Arduino UNO R4 Minima向けファームウェアのコンパイルは確認済みですが、ボードへの書き込み、
-ポンプを含む実機動作は未確認です。
-Marlin移動中の非常停止は保証されないため、独立した非常停止回路を使用してください。
+The included [fill-one-cup.asm](programs/fill-one-cup.asm) starts at X=0, moves to X=110 mm at 600 mm/min, sets
+`pump_driver` HIGH for 5 seconds after the move completes, and finally returns to X=0.
+Keep each move within `max_move_mm` and the feed rate within `max_feedrate_mm_min`.
+The target of each axis must be within that axis's limit. This sample requires X=0 at the start.
+Use a suitable external driver for the pump, and check the wiring, water volume and stopped state first without
+connecting the load.
+Compiling the firmware for the Arduino UNO R4 Minima has been verified, but uploading it to a board and operating real
+hardware, including the pump, have not.
+An emergency stop during a Marlin move is not guaranteed, so use an independent emergency stop circuit.
 
-### UNO R4 Minimaへのファームウェア書き込み
+### Uploading the firmware to the UNO R4 Minima
 
-PC側の`make build` / `cmake --build`には、UNO R4用ファームウェアのコンパイルを含みますが、
-実機への書き込みは含めません。
-書き込みはUSB接続されたボードを書き換える操作なので、誤ポートへの書き込みや負荷の予期しない
-動作を避けるため、明示的な専用ターゲットに分けています。書き込み前にポンプ・外部ドライバーを
-切り離し、他のシリアルモニターを閉じてください。まずボードとポートを確認します。
+`make build` / `cmake --build` on the PC compiles the UNO R4 firmware but does not write it to the real board.
+Uploading rewrites the board connected over USB. To avoid writing to the wrong port or causing unexpected load
+operation, it is a separate, explicit target. Before uploading, disconnect the pump and external driver, and close any
+other serial monitor. First check the board and port.
 
 ```sh
 $HOME/.local/bin/arduino-cli board list
 ```
 
-UNO R4 Minimaが`/dev/ttyACM0`に表示された場合、次のコマンドで書き込みます。
-ポートは実際の`board list`結果に合わせてください。
+If the UNO R4 Minima appears at `/dev/ttyACM0`, upload with the following command.
+Use the port that `board list` actually shows.
 
 ```sh
 make upload-arduino \
@@ -205,7 +211,7 @@ make upload-arduino \
   ARDUINO_UPLOAD_PORT=/dev/ttyACM0
 ```
 
-同じ操作をCMakeから直接実行する場合:
+To do the same directly from CMake:
 
 ```sh
 cmake -S . -B build -DBUILD_COORDINATED_EXAMPLE=ON \
@@ -215,10 +221,10 @@ cmake -S . -B build -DBUILD_COORDINATED_EXAMPLE=ON \
 cmake --build build --target upload_arduino_firmware
 ```
 
-このアップロードターゲットは通常の`make build`やデフォルトのCMakeビルドからは実行されません。
-UNO R4 Minima用のFQBNは`arduino:renesas_uno:minima`です。
+The normal `make build` and the default CMake build never run this upload target.
+The FQBN for the UNO R4 Minima is `arduino:renesas_uno:minima`.
 
-### ASM命令
+### ASM commands
 
 ```text
 ASSERT A.X == 0
@@ -227,40 +233,41 @@ DISPENSE pump_driver 5000
 A X0 F600
 ```
 
-- `ASSERT A.X == 0`: 開始時にX=0であることを検証（`A`は`belt_name`の設定値）
-- `<ベルト名> X<mm> [Y<mm>] [Z<mm>] [F<mm/min>]`: ASMと同じ書式の同期移動。F省略時は設定の`max_feedrate_mm_min`
-- `DISPENSE <DIGITAL出力名> <時間ms>`: HIGHにして指定時間後に全出力を停止（LOW）
-- `WAIT <時間ms>`: 待機（最大60秒）
-- `FOR` / `IF` / `ELSE` / `END`: EasyMachineLanguageのループ・条件構文
-- `IF`条件はASMと同じ`A.X`形式（例:`IF A.X >= 110`）。旧形式の`position.x`も利用可能
+- `ASSERT A.X == 0`: checks that X=0 at the start (`A` is the configured `belt_name`)
+- `<belt name> X<mm> [Y<mm>] [Z<mm>] [F<mm/min>]`: synchronous move in the same format as the ASM. If F is omitted, the configured `max_feedrate_mm_min` is used
+- `DISPENSE <DIGITAL output name> <time in ms>`: sets the output HIGH, then stops all outputs (LOW) after the specified time
+- `WAIT <time in ms>`: waits (up to 60 seconds)
+- `FOR` / `IF` / `ELSE` / `END`: EasyMachineLanguage loop and conditional syntax
+- `IF` conditions use the same `A.X` form as the ASM (for example `IF A.X >= 110`). The older `position.x` form also works
 
-制御構文の詳細は[EasyMachineLanguage利用ガイド](https://github.com/Yukinari-Shibusawa/EasyMachineLanguage/blob/main/docs/USAGE.md)を参照してください。
+For details of the control syntax, see the
+[EasyMachineLanguage usage guide (Japanese)](https://github.com/Yukinari-Shibusawa/EasyMachineLanguage/blob/main/docs/USAGE.md).
 
-## ビルドとテスト
+## Build and test
 
 ```sh
-make test    # ライブラリのテスト（Arduino CLI不要）
-make build   # 統合アプリ＋Arduinoファームウェアのコンパイル（Arduino CLIが必要）
+make test    # Library tests (no Arduino CLI required)
+make build   # Compile the integrated app and Arduino firmware (Arduino CLI required)
 ```
 
-テストはコールバックとシリアル疑似端末を使い、実機を操作しません。統合アプリのビルドは
-次でも確認できます（Arduino CLIは不要です）。
+The tests use callbacks and serial pseudo-terminals and do not operate real hardware. You can also check the build of the
+integrated application as follows (no Arduino CLI required).
 
 ```sh
 cmake -S . -B build -DBUILD_COORDINATED_EXAMPLE=ON
 cmake --build build
 ```
 
-ビルドは実機の接続や物理動作を検証しません。
+Building does not verify the connection to, or physical operation of, real hardware.
 
-## ライセンスと免責事項
+## License and disclaimer
 
-[MIT License](LICENSE)で公開しています。コピー、改変、再配布、商用利用は自由です。
+Released under the [MIT License](LICENSE). You are free to copy, modify, redistribute and use it commercially.
 
-本ソフトウェアは現状有姿（AS IS）で提供され、動作・安全性・特定目的への適合性を含め、
-いかなる保証もありません。利用は**すべて利用者自身の責任**で行ってください。
-作者は、本ソフトウェアの利用または利用不能によって生じたいかなる損害（機器の破損、
-けが、火災、データの損失、第三者への損害などを含む）についても責任を負いません。
+This software is provided "AS IS", without warranty of any kind, including any warranty of operation, safety or
+fitness for a particular purpose. **You use it entirely at your own risk.**
+The author is not liable for any damage arising from the use of, or inability to use, this software (including
+equipment damage, injury, fire, data loss and damage to third parties).
 
-モーターやポンプなどの実機を動かす場合は、可動範囲、配線、電源、非常停止を利用者自身で確認し、
-人や物に危害が及ばない環境で、低速・小さな動作から試してください。
+Before running real hardware such as motors or pumps, check the range of motion, wiring, power supply and emergency
+stop yourself. Start with slow, small movements in an environment where no person or property can be harmed.
