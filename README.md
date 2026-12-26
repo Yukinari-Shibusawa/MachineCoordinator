@@ -2,6 +2,8 @@
 
 **English** | [日本語](README.ja.md)
 
+[![CI](https://github.com/Yukinari-Shibusawa/MachineCoordinator/actions/workflows/ci.yml/badge.svg)](https://github.com/Yukinari-Shibusawa/MachineCoordinator/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) ![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C.svg)
+
 ## Overview
 
 A C++17 orchestration helper library for combining independent device libraries, such as Arduino GPIO output and XYZ
@@ -259,6 +261,18 @@ cmake --build build
 ```
 
 Building does not verify the connection to, or physical operation of, real hardware.
+
+## Related projects
+
+These libraries can be used on their own or together:
+
+| Repository | Role |
+|---|---|
+| [ArduinoController](https://github.com/Yukinari-Shibusawa/ArduinoController) | Arduino Uno GPIO output (digital, PWM, servo) over USB serial |
+| [MarlinController](https://github.com/Yukinari-Shibusawa/MarlinController) | XYZ motion through Marlin firmware G-code |
+| [BeltConveyorController](https://github.com/Yukinari-Shibusawa/BeltConveyorController) | Belt conveyor registration and motion sequences |
+| [EasyMachineLanguage](https://github.com/Yukinari-Shibusawa/EasyMachineLanguage) | Small FOR/IF control language for machine programs |
+| **MachineCoordinator** (this repo) | Combines the libraries above into one machine |
 
 ## License and disclaimer
 

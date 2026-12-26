@@ -2,6 +2,8 @@
 
 [English](README.md) | **日本語**
 
+[![CI](https://github.com/Yukinari-Shibusawa/MachineCoordinator/actions/workflows/ci.yml/badge.svg)](https://github.com/Yukinari-Shibusawa/MachineCoordinator/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) ![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C.svg)
+
 ## 概要
 
 Arduino GPIO出力とXYZ移動など、独立した機器ライブラリを組み合わせるための
@@ -254,6 +256,18 @@ cmake --build build
 ```
 
 ビルドは実機の接続や物理動作を検証しません。
+
+## 関連プロジェクト
+
+以下のライブラリは単独でも、組み合わせても使えます。
+
+| リポジトリ | 役割 |
+|---|---|
+| [ArduinoController](https://github.com/Yukinari-Shibusawa/ArduinoController) | USBシリアル経由のArduino Uno GPIO出力（デジタル・PWM・サーボ） |
+| [MarlinController](https://github.com/Yukinari-Shibusawa/MarlinController) | MarlinファームウェアのG-codeによるXYZ移動 |
+| [BeltConveyorController](https://github.com/Yukinari-Shibusawa/BeltConveyorController) | ベルトコンベアの登録と動作シーケンス |
+| [EasyMachineLanguage](https://github.com/Yukinari-Shibusawa/EasyMachineLanguage) | 機械プログラム用のFOR/IF制御言語 |
+| **MachineCoordinator** （このリポジトリ） | 上記ライブラリを組み合わせて1台の機械として動かす |
 
 ## ライセンスと免責事項
 
