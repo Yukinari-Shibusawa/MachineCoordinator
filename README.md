@@ -4,6 +4,12 @@
 
 [![CI](https://github.com/Yukinari-Shibusawa/MachineCoordinator/actions/workflows/ci.yml/badge.svg)](https://github.com/Yukinari-Shibusawa/MachineCoordinator/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) ![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C.svg)
 
+## Demo
+
+[![Demo: automatic water dispenser converted from a 3D printer](https://img.youtube.com/vi/6bAElQh5MVo/hqdefault.jpg)](https://www.youtube.com/watch?v=6bAElQh5MVo)
+
+Prototype automatic water dispenser converted from a 3D printer, built with these libraries ([watch on YouTube](https://www.youtube.com/watch?v=6bAElQh5MVo)).
+
 ## Overview
 
 A C++17 orchestration helper library for combining independent device libraries, such as Arduino GPIO output and XYZ
